@@ -1,0 +1,15 @@
+EXPORTED FLOW SUMMARY - Bluesky-Language-Radar-P2 | parameter context: Bluesky-Language-Radar-P2
+processors: 17 | connections: 18 | funnels: 2 | services: ['Jetstream WebSocket client', 'Jetstream SSL (JDK cacerts)']
+  4 has_lang (RouteOnAttribute) {"has_lang": "${kind:equals('commit'):and(${operation:equals('create')}):and(${lang_raw:isEmpty():not()})}", "Routing Strategy": "Route to Property name"}
+  5 Normalize lang (UpdateAttribute) {"lang": "${lang_raw:trim():toLower():substringBefore('-'):substringBefore('_')}"}
+  6 Team rule valid (RouteOnAttribute) {"valid": "${lang:matches('[a-z]{2,3}'):and(${lang:matches('und|mul|zxx|mis'):not()}):and(${time_us:matches('[0-9]+')})}", "Routing Strategy": "Route to Property name"}
+  8 Build Kafka message (ReplaceText) {"Replacement Value": "{\"lang\":\"${lang}\",\"time_us\":${time_us}}", "Evaluation Mode": "Entire text", "Replacement Strategy": "Always Replace"}
+  counter: lang.extract_failed
+  counter: lang.dropped_rule
+  counter: lang.dropped_basic
+  counter: lang.build_failed
+  counter: lang.parse_failed
+  counter: lang.kept
+connections: ['build-failure', 'clean-events', 'dropped-basic', 'dropped-rule', 'extract-failure', 'fallback-files', 'fallback-rated', 'from-ingested', 'has-lang', 'ingested', 'jolt-failure', 'kept', 'normalized', 'raw-events', 'record-fallback', 'to-kafka', 'to-recording-gate', 'valid']
+params: [('fallback.master.dir', '/home/rahma/bsky/p2/fallback_master'), ('truststore.password', None), ('truststore.path', '/usr/lib/jvm/java-21-openjdk-amd64/lib/security/cacerts'), ('fallback.in.dir', '/home/rahma/bsky/p2/fallback_in'), ('fallback.recording', 'false'), ('truststore.type', 'JKS')]
+contains 'changeit': False

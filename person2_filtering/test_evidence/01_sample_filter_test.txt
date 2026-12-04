@@ -1,0 +1,27 @@
+FILTER TEST - plan sample, section 7 page 13 (12 files rebuilt from the table)
+input files: 12   queues before counting rejects: {'to-kafka': 9, 'dropped-rule': 1, 'dropped-basic': 2}
+
+COUNTERS              expected  actual
+  lang.kept                 9       9   OK
+  lang.dropped_basic        2       2   OK
+  lang.dropped_rule         1       1   OK
+  lang.extract_failed       0       0   OK
+  lang.build_failed         0       0   OK
+  in = kept + dropped_basic + dropped_rule: 12 = 12
+
+PER FILE   lang_raw  -> expected   actual      message on to-kafka
+  s01  'en'       -> kept en    kept en     {"lang":"en","time_us":1796333401000000}  OK
+  s02  'en'       -> kept en    kept en     {"lang":"en","time_us":1796333405000000}  OK
+  s03  'en-US'    -> kept en    kept en     {"lang":"en","time_us":1796333410000000}  OK
+  s04  'ar'       -> kept ar    kept ar     {"lang":"ar","time_us":1796333415000000}  OK
+  s05  'AR'       -> kept ar    kept ar     {"lang":"ar","time_us":1796333420000000}  OK
+  s06  'ja'       -> kept ja    kept ja     {"lang":"ja","time_us":1796333425000000}  OK
+  s07  'en'       -> kept en    kept en     {"lang":"en","time_us":1796333461000000}  OK
+  s08  'ar-EG'    -> kept ar    kept ar     {"lang":"ar","time_us":1796333470000000}  OK
+  s09  'pt-BR'    -> kept pt    kept pt     {"lang":"pt","time_us":1796333480000000}  OK
+  s10  ''         -> basic      basic         OK
+  s11  'und'      -> rule       rule          OK
+  s12  ''         -> basic      basic         OK
+
+RESULT: 12/12 files routed as expected  -> PASS
+queues after counters: {'to-kafka': 9}

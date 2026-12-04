@@ -1,0 +1,29 @@
+EDGE-CASE TEST - 14 extra files for Person 2's own rule (not from the plan)
+input files: 14   queues before counting rejects: {'to-kafka': 4, 'dropped-rule': 7, 'dropped-basic': 3}
+
+COUNTERS              expected  actual
+  lang.kept                 4       4   OK
+  lang.dropped_basic        3       3   OK
+  lang.dropped_rule         7       7   OK
+  lang.extract_failed       0       0   OK
+  lang.build_failed         0       0   OK
+  in = kept + dropped_basic + dropped_rule: 14 = 14
+
+PER FILE   lang_raw  -> expected   actual      message on to-kafka
+  e01  'en_GB'    -> kept en    kept en     {"lang":"en","time_us":1796333500000000}  OK
+  e02  ' fr '     -> kept fr    kept fr     {"lang":"fr","time_us":1796333500000000}  OK
+  e03  'zh-Hant'  -> kept zh    kept zh     {"lang":"zh","time_us":1796333500000000}  OK
+  e04  'mul'      -> rule       rule          OK
+  e05  'zxx'      -> rule       rule          OK
+  e06  'mis'      -> rule       rule          OK
+  e07  'english'  -> rule       rule          OK
+  e08  'e"n'      -> rule       rule          OK
+  e09  ''         -> basic      basic         OK
+  e10  ''         -> basic      basic         OK
+  e11  'en'       -> rule       rule          OK
+  e12  'fil'      -> kept fil   kept fil    {"lang":"fil","time_us":1796333500000000}  OK
+  e13  'und'      -> rule       rule          OK
+  e14  'en'       -> basic      basic         OK
+
+RESULT: 14/14 files routed as expected  -> PASS
+queues after counters: {'to-kafka': 4}

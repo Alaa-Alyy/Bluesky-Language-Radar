@@ -1,0 +1,21 @@
+REAL-DATA TEST - first 1200 files of Person 1's fallback_master (recorded live 2026-12-04 00:01-00:03)
+replay time 60.0s; expected values computed independently in Python with the same rules
+
+COUNTERS              expected  actual
+  lang.kept               641     641   OK
+  lang.dropped_basic      559     559   OK
+  lang.dropped_rule         0       0   OK
+  lang.extract_failed       0       0   OK
+  lang.build_failed         0       0   OK
+  in = kept + dropped: 1200 = 1200
+  messages waiting on to-kafka: 641 (expected 641)
+  message check on the 100 FlowFiles NiFi lists (UI/API list max 100): 100/100 exact; key sets {('lang', 'time_us'): 100}
+
+EXPECTED LANGUAGE VALUES AFTER NORMALIZATION (top 15 of 19 distinct):
+  en=455, ja=48, es=47, pt=19, de=18, ko=9, ne=8, nl=7, fr=7, tr=6, da=4, sv=3, ca=2, ru=2, it=2
+RAW lang values rejected by the team rule: {}
+
+OFFLINE CHECK ON ALL 7263 RECORDED FILES (Python only, same rules, not run through NiFi):
+  expected kept 3978, dropped_basic 3285, dropped_rule 0
+  raw values the team rule would reject: {}
+  ar = 10 | en = 2894 | distinct languages: 27
