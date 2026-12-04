@@ -1,13 +1,14 @@
-# Bluesky Language Radar
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&weight=600&size=26&pause=1000&color=2E9EF7&center=true&vCenter=true&width=600&lines=Bluesky+Language+Radar;NiFi+%E2%86%92+Kafka+%E2%86%92+Spark+Structured+Streaming" alt="Bluesky Language Radar" />
+</p>
 
 Real-time pipeline that measures which languages people are posting in on Bluesky right
 now, including the Arabic-to-English ratio. Built for the **Real-Time Data Pipeline
 Projects** assignment (Selected Topics, Project #2).
 
-```
-Bluesky Jetstream (WebSocket) -> Apache NiFi (ingest + filter) -> Apache Kafka (bluesky-languages)
-                                                                -> Apache Spark Structured Streaming -> Console
-```
+<p align="center">
+  <img src="assets/pipeline-animation.svg" alt="Pipeline flow: Bluesky Jetstream to Apache NiFi (ingest + filter) to Apache Kafka (bluesky-languages) to Apache Spark Structured Streaming to Console" width="100%" />
+</p>
 
 ## Status
 
@@ -49,6 +50,7 @@ published at any stage; only aggregates are shown in the final output.
 - [`person1_ingestion/`](person1_ingestion/) — NiFi flow export, fallback recording (7263 events), setup/run instructions.
 - [`person2_filtering/`](person2_filtering/) — NiFi flow export (built on Person 1's), filtering rule, test samples and evidence.
 - [`person3_kafka/`](person3_kafka/) — NiFi flow export (built on Person 1+2's), PublishKafka_2_6 config, Kafka/Docker setup, test evidence.
+- [`assets/`](assets/) — the animated pipeline diagram used above.
 
 Each subfolder's `README.txt` has full import/setup/run steps for that stage.
 
