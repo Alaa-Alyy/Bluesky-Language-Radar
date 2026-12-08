@@ -21,15 +21,4 @@ PASS test_05_restart_resume_settings_are_documented_in_spark_job
 PASS test_06_back_pressure_path_and_fallback_rate_are_configured
      Checked raw-events queue, positive queue bound, and fallback ControlRate 20 FlowFiles/s.
 
-LIVE TESTS: NOT RUN
-- Docker CLI is not installed.
-- WSL status returned Wsl/E_ACCESSDENIED.
-- Java available on PATH is 1.8.0_202; the project asks for JDK 21.
-- Spark available on PATH is 3.2.4; the project documents Spark 3.5.1.
-- NiFi and Kafka CLI tools are not available on PATH.
-- JDK 21 installation was attempted with Chocolatey but failed because the current
-  non-elevated user could not obtain the Chocolatey package lock under ProgramData.
-
-The six live checks (Jetstream, NiFi filtering, Kafka publish, 100-file end-to-end,
-checkpoint restart, and back-pressure pause/resume) remain to be run on the documented
-WSL2/Docker environment. The evidence above records only checks actually run here.
+LIVE TESTS: COMPLETED — see live-integration-2026-12-08.md for runtime versions, integration results, and the one failed live-source backpressure check.
