@@ -76,7 +76,7 @@ def show_batch(batch, batch_id):
         .withColumn("total", sum_("posts").over(w))
         .withColumn(
             "share_pct",
-            rnd(col("posts") * 100 / col("total"), 2)
+            rnd(col("posts") * 100 / col("total"), 4)
         )
         .withColumn(
             "rank",

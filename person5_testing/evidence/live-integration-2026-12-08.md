@@ -36,3 +36,17 @@ Date: 2026-12-08 (Africa/Cairo)
 - Windows Spark batch reads worked, but Windows Structured Streaming checkpointing failed with Hadoop `NativeIO$Windows.access0`. Running Spark 3.5.1 in WSL avoided that Windows-only native-library issue.
 - NiFi's initial Web API extraction omitted `WEB-INF/classes`; the missing same-version Web API files were restored from the NiFi 1.28.1 Maven Central WAR so its REST endpoints could run. This is only a local test-runtime repair.
 - The `raw-events` backpressure failure was reproduced on 2026-12-09. It remains the one failed integration check; the separate fallback-source backpressure path passed. The local NiFi test runtime was stopped after cleanup.
+
+## Follow-up checks (2026-12-09, Africa/Cairo)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Person 5 offline suite | PASS | Re-run after the Spark share precision adjustment: all 6 tests passed (`python -m unittest discover -s person5_testing/tests -v`). |
+| 100-record fallback end-to-end | PASS | Copied the same first 100 recorded fallback files to the test input in ascending `time_us` order. NiFi read 100; independent filtering expected and observed 61 kept, 39 basic drops, 0 rule drops. Kafka topic end offset moved from 72 to 133 (61 records). Spark window totals were 6, 36, and 19, matching the independent expected counts and per-language breakdown. |
+| Spark window shares | PASS | Spark reported per-language shares at four decimal places. The three windows summed to 100.0001%, 100.0002%, and 100.0002%, within the 0.01 tolerance. The first unordered UUID-filename replay exposed late-event loss under the one-minute watermark; ordering the test inputs by event time made the 61-record comparison deterministic. |
+| NiFi + Spark restart with same checkpoint | PASS | Restarted NiFi and resumed Spark using the existing checkpoint. It began at next offset 71, did not replay the prior batch, processed one synthetic English probe at offset 71, and committed next offset 72. Spark showed one English post (100%) in the new window. |
+| Live-source `raw-events` backpressure | FAIL (reproduced) | The previous test remains a failure: with threshold 5 the WebSocket source stayed RUNNING while the queue grew to 422 FlowFiles in eight seconds. Fallback-source backpressure passes; the source queue behavior needs follow-up by the NiFi/source owner. |
+
+The end-to-end windows were: 2026-12-04 00:01–00:02 Cairo, 6 posts (es=3, ca/fr/ja=1 each); 00:02–00:03, 36 posts (en=28, de/es/ja/ko/ne/nl/pt/ru=1 each); and 00:03–00:04, 19 posts (en=12, es=2, da/de/ja/nl/tr=1 each). There were no Arabic posts in this sample, so the Arabic-to-English ratio was 0 for windows with English posts and undefined where the English denominator was zero.
+
+The Spark output precision change is in `person4_spark/lang_stream.py`: shares now print four decimal places so the displayed per-window percentages satisfy the test tolerance.
