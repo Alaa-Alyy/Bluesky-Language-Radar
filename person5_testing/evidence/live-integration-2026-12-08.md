@@ -21,7 +21,7 @@ Date: 2026-12-08 (Africa/Cairo)
 | Live Jetstream source smoke | PASS | The NiFi WebSocket client connected to Jetstream, accepted live events, and published only language/time fields. A 100-message Kafka sample had exactly the keys `lang` and `time_us`. |
 | Spark on live NiFi output | PASS | Spark processed 2,967 language-bearing live posts in three event-time windows (537, 2,136, and 294 posts); percentages and ar/en ratios were emitted. |
 | Fallback-source backpressure | PASS | With the downstream ControlRate stopped and queue threshold 5, `GetFile` left 7 files on disk and the queue stayed at 5 for 3 seconds. Restarting ControlRate drained the queue and processed all files. |
-| Live-source `raw-events` backpressure | FAIL | With the queue threshold set to 5 and Jolt stopped, the queue grew to 35 in 1 second and then 1,893 within about 6 seconds. Stopping the WebSocket source and restarting Jolt drained it to 0. The live source did not pause at the configured threshold in this run. |
+| Live-source `raw-events` backpressure | FAIL (reproduced 2026-12-09) | The first run with threshold 5 grew from 35 in 1 second to 1,893 within about 6 seconds. On retry, with only `ConnectWebSocket` running and Jolt stopped, the eight one-second samples were `0, 75, 129, 184, 253, 316, 373, 422`. The WebSocket source remained RUNNING; the queue did not pause at the configured threshold. The retry queue was dropped (427 FlowFiles), then verified empty; the threshold was restored to 10,000 and all test processors/services were stopped. |
 
 ## Final NiFi counters
 
@@ -35,4 +35,4 @@ Date: 2026-12-08 (Africa/Cairo)
 
 - Windows Spark batch reads worked, but Windows Structured Streaming checkpointing failed with Hadoop `NativeIO$Windows.access0`. Running Spark 3.5.1 in WSL avoided that Windows-only native-library issue.
 - NiFi's initial Web API extraction omitted `WEB-INF/classes`; the missing same-version Web API files were restored from the NiFi 1.28.1 Maven Central WAR so its REST endpoints could run. This is only a local test-runtime repair.
-- The unbounded `raw-events` queue result is the remaining failed integration check. The fallback-source backpressure path itself passed.
+- The `raw-events` backpressure failure was reproduced on 2026-12-09. It remains the one failed integration check; the separate fallback-source backpressure path passed. The local NiFi test runtime was stopped after cleanup.

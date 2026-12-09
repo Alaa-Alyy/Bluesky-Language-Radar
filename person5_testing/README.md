@@ -27,7 +27,7 @@ Run these on the WSL2/Docker setup documented by Persons 1-4. Capture the consol
 
 ## Current evidence and environment limits
 
-A fresh live integration run was completed on 2026-12-08. Results and runtime details are in [evidence/live-integration-2026-12-08.md](evidence/live-integration-2026-12-08.md). Fallback, filtering, Kafka, Spark windows, checkpoint restart, privacy schema, live Jetstream smoke, and fallback-source backpressure passed. The plan's live `raw-events` backpressure assertion failed: the WebSocket source continued creating FlowFiles after the queue threshold was set to five. That behavior is recorded as a failure, not marked as passed.
+A fresh live integration run was completed on 2026-12-08, and the live-source backpressure check was repeated on 2026-12-09. Results and runtime details are in [evidence/live-integration-2026-12-08.md](evidence/live-integration-2026-12-08.md). Fallback, filtering, Kafka, Spark windows, checkpoint restart, privacy schema, live Jetstream smoke, and fallback-source backpressure passed. The live `raw-events` backpressure check failed again: with the threshold set to five, the queue reached 422 FlowFiles in eight seconds while the WebSocket source remained running. The test queue was cleared, the normal threshold restored, and the test runtime stopped.
 
 NiFi and Kafka test services were stopped after the run. Downloaded local runtimes remain under `.local-tools/` and are ignored by Git. Spark Structured Streaming ran in WSL because Windows checkpointing hit Hadoop's missing `NativeIO$Windows.access0` library. The NiFi Web API test runtime also needed missing `WEB-INF/classes` restored from the same-version WAR before its REST endpoints worked.
 
