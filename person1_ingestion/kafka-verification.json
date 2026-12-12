@@ -1,0 +1,22 @@
+{
+  "topic": "person1-synthetic-50d6ef7556",
+  "cases": [
+    {
+      "case": "malformed",
+      "counter_delta": 1,
+      "offset_before": 0,
+      "offset_after": 0
+    },
+    {
+      "case": "missing_required",
+      "counter_delta": 1,
+      "offset_before": 0,
+      "offset_after": 0
+    },
+    {
+      "case": "positive_control",
+      "offset_before": 0,
+      "offset_after": 1
+    }
+  ]
+}
