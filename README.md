@@ -17,8 +17,8 @@ Projects** assignment (Selected Topics, Project #2).
 | Ingestion (NiFi) | Person 1 | Done — tested live + fallback, see [`person1_ingestion/README.txt`](person1_ingestion/README.txt) |
 | Filtering & normalization (NiFi) | Person 2 | Done — tested on sample, edge cases and 1200 real events, see [`person2_filtering/README.txt`](person2_filtering/README.txt) |
 | Kafka publish | Person 3 | Done — tested end-to-end with Person 2's sample (9/9 messages), see [`person3_kafka/README.txt`](person3_kafka/README.txt) |
-| Spark processing | Person 4 | Pending |
-| Testing | Person 5 | Pending |
+| Spark processing | Person 4 | Done — windowed language share + Arabic/English ratio, see [`person4_spark/README.md`](person4_spark/README.md) |
+| Testing | Person 5 | Done — full test checklist incl. restart and back-pressure, see [`person5_testing/README.md`](person5_testing/README.md) |
 | Running / demo / docs | Person 6 | Pending |
 
 ## Environment

@@ -37,3 +37,11 @@ Run the Kafka connectivity test:
 
 ```bash
 python kafka_test.py
+```
+
+Run the main streaming job with spark-submit, passing the Kafka connector as a package
+(required by the project brief instead of a pre-installed jar; confirm your Spark/Scala
+build version with `pyspark --version` and adjust the `_2.12`/`_2.13` suffix if needed):
+
+```bash
+spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 lang_stream.py
