@@ -1,0 +1,15 @@
+{
+  "normal": "accepted",
+  "max": "accepted",
+  "overflow": "lang.malformed_timestamp",
+  "empty": "lang.malformed_timestamp",
+  "null": "lang.malformed_timestamp",
+  "decimal": "lang.malformed_timestamp",
+  "text": "lang.malformed_timestamp",
+  "negative": "lang.malformed_timestamp",
+  "quoted_integer": "lang.malformed_timestamp",
+  "integral_decimal": "lang.malformed_timestamp",
+  "exponent": "lang.malformed_timestamp",
+  "zero": "lang.malformed_timestamp",
+  "missing": "lang.malformed_timestamp"
+}
