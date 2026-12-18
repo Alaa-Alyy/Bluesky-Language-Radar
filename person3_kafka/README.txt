@@ -42,8 +42,22 @@ Design note: no retry/loop-back on failure
 
 Kafka topic
    bluesky-languages, 1 partition, replication factor 1 (team plan values, single-broker dev setup,
-   kept as-is). Auto-created by the broker on first publish (auto.create.topics.enable=true,
-   default); verified after creation with kafka-topics.sh --describe.
+   kept as-is). Created explicitly as required by the project brief ("Create the topic before you
+   run the flow, using the kafka-topics script with --create"), not left to auto-create:
+
+     docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+       --create --topic bluesky-languages --partitions 1 --replication-factor 1
+     -> Created topic bluesky-languages.
+
+     docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+       --describe --topic bluesky-languages
+     -> Topic: bluesky-languages  TopicId: qZ6oe_bETPShl4eRKe6jsA  PartitionCount: 1
+        ReplicationFactor: 1  Configs: min.insync.replicas=1
+        Partition: 0  Leader: 1  Replicas: 1  Isr: 1
+
+   (An earlier run had let auto.create.topics.enable create it implicitly on first publish; the
+   topic was deleted and recreated with the explicit command above on 2026-12-18 so the project's
+   "commands used to create them" requirement has direct evidence, not just an auto-created topic.)
 
 Kafka setup used here (Docker, not WSL2-native)
    Both NiFi and Kafka run as separate Docker containers, connected to the same custom network, so
@@ -130,6 +144,12 @@ Problems found while testing (all in the test/dev environment, not in the flow l
    - GetFile (Person 1/2's fallback replay) deletes its source files after reading, so the 12
      sample files had to be re-copied into fallback_in for every retest during the networking
      troubleshooting above.
+
+Re-verification (2026-12-18)
+   After restarting the nifi/kafka Docker containers and recreating the topic explicitly (see
+   above), re-ran the same plan-sample test with no other changes: 9/9 messages on
+   bluesky-languages, same distribution as before (en 4, ar 3, ja 1, pt 1). Confirms the pipeline
+   survives a container restart and an explicit topic re-create without any flow changes.
 
 Not tested / not done
    - A sustained live run from the real Jetstream source through to Kafka (only the fallback-replay
