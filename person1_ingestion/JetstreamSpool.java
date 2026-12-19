@@ -1,120 +1,118 @@
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.time.Duration;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-
-import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
-import static java.nio.file.StandardOpenOption.CREATE;
-import static java.nio.file.StandardOpenOption.WRITE;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.concurrent.*;
+import static java.nio.file.StandardOpenOption.*;
 
 class JetstreamSpool implements WebSocket.Listener {
-    private static final int CAPACITY = 32;
-    private static final int MAX_SIZE = 1024 * 1024;
-    private final Path directory;
-    private final CompletableFuture<Void> disconnected = new CompletableFuture<>();
-    private final StringBuilder message = new StringBuilder();
-    private long accepted;
-    private boolean oversized;
-
-    JetstreamSpool(Path directory) {
-        this.directory = directory;
-    }
-
-    private void requestWhenSpaceAvailable(WebSocket socket) {
-        try {
-            boolean paused = false;
-            while (!disconnected.isDone() && !socket.isInputClosed()) {
-                long pending;
-                try (var files = Files.list(directory)) {
-                    pending = files.filter(path -> path.getFileName().toString().endsWith(".json")).count();
-                }
-                if (pending < CAPACITY) {
-                    if (paused) System.out.printf("RESUMED pending=%d accepted=%d%n", pending, accepted);
-                    socket.request(1);
-                    return;
-                }
-                if (!paused) System.out.printf("PAUSED pending=%d accepted=%d%n", pending, accepted);
-                paused = true;
-                Thread.sleep(50);
+    static final ObjectMapper JSON = new ObjectMapper();
+    final Path dir, stateFile;
+    final ObjectNode state;
+    final String base;
+    final CompletableFuture<Void> closed = new CompletableFuture<>();
+    final StringBuilder message = new StringBuilder();
+    JetstreamSpool(Path dir, String base) throws Exception {
+        this.dir=dir; this.base=base; stateFile=dir.resolve(".state");
+        state=Files.exists(stateFile)?(ObjectNode)JSON.readTree(stateFile.toFile()):JSON.createObjectNode();
+        if (!state.has("seen")) state.set("seen",JSON.createObjectNode());
+        try(var files=Files.newDirectoryStream(dir,".*.pending")) {
+            for(Path pending:files) {
+                String name=pending.getFileName().toString();
+                String key=name.substring(1,name.length()-".pending".length());
+                if(state.path("seen").has(key)) publish(pending,dir.resolve(key+".json"));
+                else Files.deleteIfExists(pending);
             }
-        } catch (Exception error) {
-            socket.abort();
-            onError(socket, error);
         }
     }
-
-    @Override
-    public void onOpen(WebSocket socket) {
-        System.out.println("CONNECTED");
-        requestWhenSpaceAvailable(socket);
+    static void publish(Path staged,Path target)throws Exception{
+        Files.move(staged,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        try(FileChannel d=FileChannel.open(target.getParent(),READ)){d.force(true);}
     }
-
-    @Override
-    public CompletionStage<?> onText(WebSocket socket, CharSequence fragment, boolean last) {
-        oversized |= fragment.length() > MAX_SIZE - message.length();
-        if (!oversized) message.append(fragment);
-        try {
-            if (last) {
-                var bytes = message.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                if (!oversized && bytes.length <= MAX_SIZE) {
-                    Path staged = directory.resolve(".incoming");
-                    Files.write(staged, bytes);
-                    Files.move(staged, directory.resolve(UUID.randomUUID() + ".json"), ATOMIC_MOVE);
-                    accepted++;
-                } else {
-                    System.out.println("DROPPED oversized message");
-                }
-                oversized = false;
-                message.setLength(0);
-                requestWhenSpaceAvailable(socket);
-            } else {
-                socket.request(1);
-            }
-        } catch (Exception error) {
-            socket.abort();
-            onError(socket, error);
+    static void atomic(Path target, byte[] data) throws Exception {
+        Path tmp=target.resolveSibling("."+target.getFileName()+".tmp");
+        try (FileChannel f=FileChannel.open(tmp,CREATE,TRUNCATE_EXISTING,WRITE)) {
+            ByteBuffer b=ByteBuffer.wrap(data); while(b.hasRemaining())f.write(b); f.force(true);
         }
+        Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        try(FileChannel d=FileChannel.open(target.getParent(),READ)){d.force(true);}
+    }
+    void accept(String text) throws Exception {
+        JsonNode e;
+        try { e=JSON.readTree(text); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { return; }
+        if(e==null || !e.isObject())return;
+        JsonNode c=e.path("commit");
+        if (!e.path("time_us").isIntegralNumber() || !e.path("time_us").canConvertToLong() ||
+            e.path("time_us").asLong()<=0 || !e.path("did").isTextual() ||
+            !c.path("rkey").isTextual() || !c.path("rev").isTextual()) return;
+        long stamp=e.path("time_us").asLong();
+        String identity=JSON.writeValueAsString(java.util.List.of(e.path("did").asText(),
+            c.path("rkey").asText(),c.path("rev").asText(),stamp));
+        String key=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        ObjectNode seen=(ObjectNode)state.get("seen");
+        if(seen.has(key))return;
+        ObjectNode clean=JSON.createObjectNode();
+        clean.put("kind",e.path("kind").asText());clean.put("time_us",stamp);
+        ObjectNode commit=clean.putObject("commit");commit.put("operation",c.path("operation").asText());
+        JsonNode langs=c.path("record").path("langs");
+        if(langs.isArray())commit.putObject("record").set("langs",langs);
+        Path pending=dir.resolve("."+key+".pending");
+        atomic(pending,JSON.writeValueAsBytes(clean));
+        seen.put(key,stamp);
+        long cursor=Math.max(stamp,state.path("cursor").asLong(0));
+        state.put("cursor",cursor);
+        var it=seen.fields();
+        while(it.hasNext())if(it.next().getValue().asLong()<cursor-86400000000L)it.remove();
+        atomic(stateFile,JSON.writeValueAsBytes(state));
+        publish(pending,dir.resolve(key+".json"));
+    }
+    void requestSpace(WebSocket ws)throws Exception{
+        while(true){
+            long count;
+            try(var files=Files.list(dir)){count=files.filter(p->p.getFileName().toString().endsWith(".json")).count();}
+            if(count<32){ws.request(1);return;}
+            Thread.sleep(50);
+        }
+    }
+    public void onOpen(WebSocket ws){try{requestSpace(ws);}catch(Exception e){ws.abort();closed.completeExceptionally(e);}}
+    public CompletionStage<?> onText(WebSocket ws,CharSequence part,boolean last){
+        try {
+            if(message.length()+part.length()>1048576)throw new IllegalArgumentException("oversized");
+            message.append(part);
+            if(last){accept(message.toString());message.setLength(0);}
+            if(last)requestSpace(ws);else ws.request(1);
+        }catch(Exception e){ws.abort();closed.completeExceptionally(e);}
         return null;
     }
-
-    @Override
-    public CompletionStage<?> onClose(WebSocket socket, int status, String reason) {
-        System.out.printf("DISCONNECTED status=%d accepted=%d%n", status, accepted);
-        disconnected.complete(null);
-        return null;
-    }
-
-    @Override
-    public void onError(WebSocket socket, Throwable error) {
-        System.out.printf("DISCONNECTED error=%s accepted=%d%n", error.getClass().getSimpleName(), accepted);
-        disconnected.complete(null);
-    }
-
-    public static void main(String[] arguments) throws Exception {
-        Path directory = Path.of(arguments[0]);
-        if (!Files.getPosixFilePermissions(directory).equals(PosixFilePermissions.fromString("rwx------"))) {
+    public CompletionStage<?> onClose(WebSocket ws,int status,String reason){closed.complete(null);return null;}
+    public void onError(WebSocket ws,Throwable error){closed.completeExceptionally(error);}
+    public static void main(String[] args)throws Exception{
+        Path dir=Path.of(args[0]);Files.createDirectories(dir);
+        if(!Files.getPosixFilePermissions(dir).equals(
+            java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")))
             throw new IllegalArgumentException("Spool directory must have mode 0700");
-        }
-        URI endpoint = URI.create("wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post");
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        try (var lockFile = FileChannel.open(directory.resolve(".producer.lock"), CREATE, WRITE);
-             var lock = lockFile.tryLock()) {
-            if (lock == null) throw new IllegalStateException("A spool producer is already running");
-            while (true) {
-                var listener = new JetstreamSpool(directory);
-                try {
-                    client.newWebSocketBuilder().buildAsync(endpoint, listener).join();
-                    listener.disconnected.join();
-                } catch (java.util.concurrent.CompletionException error) {
-                    System.out.println("CONNECT_FAILED " + error.getCause().getClass().getSimpleName());
-                }
+        try(FileChannel channel=FileChannel.open(dir.resolve(".lock"),CREATE,WRITE);
+            var lock=channel.tryLock()){
+            if(lock==null)throw new IllegalStateException("already running");
+            var client=HttpClient.newHttpClient();
+            while(true){
+                var listener=new JetstreamSpool(dir,args.length>1?args[1]:"wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post");
+                String url=listener.base;
+                if(listener.state.has("cursor"))url+=(url.contains("?")?"&":"?")+"cursor="+
+                    Math.max(0,listener.state.path("cursor").asLong()-5000000L);
+                try{
+                    client.newWebSocketBuilder().buildAsync(URI.create(url),listener).join();
+                    System.out.println("CONNECTED");System.out.flush();
+                    listener.closed.join();
+                }catch(Exception e){System.out.println("RECONNECT");}
                 Thread.sleep(2000);
             }
         }

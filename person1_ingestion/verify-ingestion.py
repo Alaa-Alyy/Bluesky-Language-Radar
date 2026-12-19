@@ -103,7 +103,7 @@ with (artifacts / "verification.jsonl").open("w", buffering=1) as results:
             api(listing_path, "DELETE")
 
         with (artifacts / "live-spool-status.log").open("w") as live_log, (artifacts / "live-pressure.csv").open("w") as samples:
-            receiver = subprocess.Popen(["java", str(artifacts / "JetstreamSpool.java"), str(directory)], stdout=live_log, stderr=subprocess.STDOUT)
+            receiver = subprocess.Popen(["java", "-cp", str(artifacts / "lib" / "*"), str(artifacts / "JetstreamSpool.java"), str(directory)], stdout=live_log, stderr=subprocess.STDOUT)
             writer = csv.writer(samples)
             writer.writerow(["phase", "elapsed_seconds", "spool_count", "raw_events", "getfile", "websocket_native", "jolt", "ingested"])
             start = time.monotonic()

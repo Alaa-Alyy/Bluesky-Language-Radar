@@ -12,7 +12,7 @@ data. Copy replay samples into fallback.in.dir so GetFile can consume the copies
 As the NiFi service account, run:
     umask 077
     mkdir -m 700 -p /dev/shm/bsky-person1-live
-    java JetstreamSpool.java /dev/shm/bsky-person1-live
+    bash run-jetstream.sh /dev/shm/bsky-person1-live
 
 Use a dedicated, private tmpfs path. Start the clean-path processors, counters,
 and downstream first, then start the live GetFile and receiver. Provide an
@@ -85,3 +85,5 @@ verify-ingestion.py imports the corrected flow there, submits synthetic fixtures
 and runs the real Jetstream pause/restart experiment. It requires a fresh test
 group, a dedicated empty spool, Python 3 and Java 21. It stops the processors it
 starts. Review the separate result files before recording any outcome.
+
+Recovery update: JetstreamSpool now writes sanitized JSON, keeps cursor and hashed identity state in .state, and requests a five-second overlap on reconnect. Keep .state and .lock in the private spool directory. Run with bash run-jetstream.sh. The per-event state rewrite needs sustained-load and crash testing before production.

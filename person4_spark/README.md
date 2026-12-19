@@ -45,3 +45,11 @@ build version with `pyspark --version` and adjust the `_2.12`/`_2.13` suffix if 
 
 ```bash
 spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 lang_stream.py
+
+
+## Current behavior
+
+The application uses append mode to emit complete finalized windows. It waits
+for the one-minute watermark to advance. The shared functions in analytics.py
+are exercised by test_streaming_windows.py and test_replay_order.py.
+See ../ENVIRONMENT.md for checkpoint migration and runtime commands.

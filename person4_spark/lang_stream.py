@@ -1,4 +1,6 @@
+from analytics import window_counts, with_shares, ratios
 
+import os
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     from_json, col, window, expr, count,
@@ -16,6 +18,7 @@ spark = (
     .appName("Bluesky-Language-Radar")
     .master("local[*]")
     .config("spark.sql.shuffle.partitions", "4")
+    .config("spark.sql.session.timeZone", "UTC")
     .getOrCreate()
 )
 
@@ -31,7 +34,7 @@ schema = StructType([
 raw = (
     spark.readStream
     .format("kafka")
-    .option("kafka.bootstrap.servers", "localhost:9092")
+    .option("kafka.bootstrap.servers", os.getenv("BSKY_KAFKA_BOOTSTRAP", "localhost:9092"))
     .option("subscribe", "bluesky-languages")
     .option("startingOffsets", "earliest")
     .load()
@@ -45,14 +48,9 @@ df = (
     .select("r.*")
     .where(col("lang").isNotNull() & col("time_us").isNotNull())
     .withColumn("event_time", expr("timestamp_micros(time_us)"))
-    .withWatermark("event_time", "1 minute")
 )
 
-# 5. Count posts per language per minute
-counts = (
-    df.groupBy(window("event_time", "1 minute"), "lang")
-    .agg(count("*").alias("posts"))
-)
+counts = window_counts(df)
 
 # 6. Process each micro-batch
 def show_batch(batch, batch_id):
@@ -69,22 +67,7 @@ def show_batch(batch, batch_id):
 
     recent = batch.join(last3, "window")
 
-    w = Window.partitionBy("window")
-
-    shares = (
-        recent
-        .withColumn("total", sum_("posts").over(w))
-        .withColumn(
-            "share_pct",
-            rnd(col("posts") * 100 / col("total"), 4)
-        )
-        .withColumn(
-            "rank",
-            row_number().over(
-                w.orderBy(desc("posts"), "lang")
-            )
-        )
-    )
+    shares = with_shares(recent)
 
     print(
         f"===== batch {batch_id}: language share "
@@ -108,25 +91,7 @@ def show_batch(batch, batch_id):
     print("===== Arabic to English ratio =====")
 
     (
-        recent.groupBy("window")
-        .agg(
-            sum_(
-                when(col("lang") == "ar", col("posts"))
-                .otherwise(0)
-            ).alias("ar_posts"),
-
-            sum_(
-                when(col("lang") == "en", col("posts"))
-                .otherwise(0)
-            ).alias("en_posts")
-        )
-        .withColumn(
-            "ar_to_en",
-            when(
-                col("en_posts") > 0,
-                rnd(col("ar_posts") / col("en_posts"), 2)
-            )
-        )
+        ratios(recent)
         .orderBy("window")
         .show(truncate=False)
     )
@@ -135,11 +100,11 @@ def show_batch(batch, batch_id):
 # 7. Start Structured Streaming Query
 query = (
     counts.writeStream
-    .outputMode("update")
+    .outputMode("append")
     .foreachBatch(show_batch)
     .option(
         "checkpointLocation",
-        "/tmp/chk/bsky_languages_v3"
+        os.getenv("BSKY_CHECKPOINT", "/tmp/chk/bsky_languages")
     )
     .start()
 )

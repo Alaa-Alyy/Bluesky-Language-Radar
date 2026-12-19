@@ -41,9 +41,18 @@ wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.
 
 ## Privacy
 
-Only `kind`, `time_us`, `commit.operation` and `commit.record.langs` ever leave the
-Jolt transform right after the source. No DID, handle, post text or rkey is stored or
-published at any stage; only aggregates are shown in the final output.
+The Jolt output selects kind, time_us, commit.operation and commit.record.langs.
+Raw input reaches NiFi before this transformation and can reside in its content
+repository. Historical settings disable content archiving and specify a seven-day
+archive retention limit and a 30-day provenance limit. Current runtime settings
+and permissions require verification. See person5_testing/TEST_REPORT.md.
+
+## Verification status
+
+See [the current verification report](person5_testing/TEST_REPORT.md) and
+[environment guide](ENVIRONMENT.md). Historical PASS labels describe prior runs.
+The Spark window logic was tested with real local streaming file input.
+Isolated Java/NiFi/Kafka/Spark integration and recovery checks passed. See person5_testing/Java_Recovery_Staging_Handoff/Post_Merge_Validation.md for scope and limitations.
 
 ## Repository layout
 

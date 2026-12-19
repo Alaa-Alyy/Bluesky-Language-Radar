@@ -49,8 +49,8 @@ def classify(event):
     lang = re.split(r"[-_]", langs[0].strip().lower(), maxsplit=1)[0]
     if not re.fullmatch(r"[a-z]{2,3}", lang) or lang in SPECIAL:
         return "rule"
-    if not isinstance(event.get("time_us"), int):
-        return "rule"
+    if type(event.get("time_us")) is not int or not 1 <= event["time_us"] <= 9223372036854775807:
+        return "timestamp"
     return f"kept {lang}"
 
 
@@ -97,7 +97,7 @@ class PipelineContractTests(unittest.TestCase):
     def test_02_filter_sample_and_edge_cases_match_expected_routes(self):
         for folder, expected_counts in (
             (SAMPLE, {"kept": 9, "basic": 2, "rule": 1}),
-            (EDGE_CASES, {"kept": 4, "basic": 3, "rule": 7}),
+            (EDGE_CASES, {"kept": 4, "basic": 3, "rule": 6, "timestamp": 1}),
         ):
             expected, actual = expected_filter_results(folder)
             self.assertEqual(expected, actual, folder.name)
@@ -152,7 +152,7 @@ class PipelineContractTests(unittest.TestCase):
         source = (ROOT / "person4_spark" / "lang_stream.py").read_text(encoding="utf-8")
         self.assertIn('.option("startingOffsets", "earliest")', source)
         self.assertIn('"checkpointLocation"', source)
-        self.assertIn(".withWatermark(\"event_time\", \"1 minute\")", source)
+        self.assertIn('withWatermark("event_time", "1 minute")', (ROOT / "person4_spark" / "analytics.py").read_text(encoding="utf-8"))
         self.assertIn('.option("subscribe", "bluesky-languages")', source)
 
     def test_06_back_pressure_path_and_fallback_rate_are_configured(self):
