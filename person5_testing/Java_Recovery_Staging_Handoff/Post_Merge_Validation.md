@@ -29,3 +29,9 @@ The disk failure was injected, not a full filesystem exhaustion. The multi-hour 
 - Two-hour controlled WebSocket soak at one event per second: 7,200/7,200 unique events, 0 missing, 0 duplicate files, peak spool 32. One forced receiver kill and restart was included. Run audit_crash_load.py --soak on Ubuntu with Java 21 and Python websockets.
 - A separate isolated 256 KiB tmpfs exhaustion test exercised actual ENOSPC and recovered 10/10 events after space was freed.
 - These checks cover the controlled source and test filesystem. They do not guarantee complete recovery beyond the Jetstream replay window or establish production throughput.
+
+## Live retention probe
+
+A live request to jetstream2.us-east.bsky.network used a cursor two hours before connection. The first received event was 7199.97 seconds old and 0.03 seconds after the requested cursor. The probe sampled 20 events. It confirms access near the requested time during this run, without establishing completeness of the entire two-hour interval or a guaranteed retention period.
+
+Run jetstream_retention_probe.py with Python and websockets to repeat the probe.
